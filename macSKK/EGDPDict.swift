@@ -25,9 +25,13 @@ final class EGDPDict: Sendable {
 
     nonisolated private static let instance = EGDPDict(connection: Connection(path: { defaultSocketPath }))
 
+    /// ユニットテストで使う辞書。テストは並列に複数のプロセスで動き UserDefaults を共有するので、設定ではなくこれで有効にする
+    nonisolated(unsafe) static var testInstance: EGDPDict?
+
     /// 有効なときの辞書。無効ならnil
     nonisolated static var shared: EGDPDict? {
-        UserDefaults.app.bool(forKey: enabledKey) ? instance : nil
+        if isTest() { return testInstance }
+        return UserDefaults.app.bool(forKey: enabledKey) ? instance : nil
     }
 
     /// 文脈を読む入力先。キーを処理するたびに InputController が設定する
