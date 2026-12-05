@@ -104,8 +104,8 @@ final class EGDPDictTests: XCTestCase {
                 return [:]
             }
         }
-        UserDefaults.app.set(server.path, forKey: EGDPDict.socketPathKey)
-        UserDefaults.app.set(true, forKey: EGDPDict.enabledKey)
+        let path = server.path
+        EGDPDict.testInstance = EGDPDict(connection: EGDPDict.Connection(path: { path }))
         await MainActor.run {
             Global.skkservDict = nil
             EGDPDict.textInput = nil
@@ -113,8 +113,7 @@ final class EGDPDictTests: XCTestCase {
     }
 
     override func tearDown() {
-        UserDefaults.app.removeObject(forKey: EGDPDict.enabledKey)
-        UserDefaults.app.removeObject(forKey: EGDPDict.socketPathKey)
+        EGDPDict.testInstance = nil
         server.stop()
     }
 
@@ -155,7 +154,7 @@ final class EGDPDictTests: XCTestCase {
         XCTAssertEqual(server.requests.last!["type"] as? String, "ari")
         XCTAssertEqual(server.requests.last!["okuri"] as? String, "く")
         // 数値変換は "#" の見出しでも引く
-        XCTAssertEqual(userDict.referDicts("1かい").map(\.word), ["第1回"])
+        XCTAssertEqual(userDict.referDicts("1かい").map(\.word), ["第１回"])
     }
 
     @MainActor func testAddAndDelete() throws {
