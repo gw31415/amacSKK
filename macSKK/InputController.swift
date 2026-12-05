@@ -277,6 +277,7 @@ class InputController: IMKInputController {
             return stateMachine.handleUnhandledEvent(event)
         }
 
+        EGDPDict.textInput = textInput
         return stateMachine.handle(Action(keyBind: keyBind, event: event, textInput: textInput))
     }
 

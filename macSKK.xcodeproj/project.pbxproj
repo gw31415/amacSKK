@@ -164,6 +164,8 @@
 		CEA78FAC2960401F00B67E25 /* String+Transform.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA78FAB2960401F00B67E25 /* String+Transform.swift */; };
 		CEA78FAE2961BA1D00B67E25 /* String+TransformTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA78FAD2961BA1D00B67E25 /* String+TransformTests.swift */; };
 		CEA78FB02964209B00B67E25 /* UserDict.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA78FAF2964209B00B67E25 /* UserDict.swift */; };
+		E6D0E6D00000000000000002 /* EGDPDict.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6D0E6D00000000000000001 /* EGDPDict.swift */; };
+		E6D0E6D00000000000000004 /* EGDPDictTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6D0E6D00000000000000003 /* EGDPDictTests.swift */; };
 		CEA78FB229646CA100B67E25 /* UserDictTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA78FB129646CA100B67E25 /* UserDictTests.swift */; };
 		CEAB00012E228E2000618E64 /* SKKServDestinationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEAB00002E228E2000618E64 /* SKKServDestinationTests.swift */; };
 		CEAC95572CF34E7700CD6D55 /* Punctuation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEAC95562CF34E7700CD6D55 /* Punctuation.swift */; };
@@ -413,6 +415,8 @@
 		CEA78FAB2960401F00B67E25 /* String+Transform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+Transform.swift"; sourceTree = "<group>"; };
 		CEA78FAD2961BA1D00B67E25 /* String+TransformTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+TransformTests.swift"; sourceTree = "<group>"; };
 		CEA78FAF2964209B00B67E25 /* UserDict.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDict.swift; sourceTree = "<group>"; };
+		E6D0E6D00000000000000001 /* EGDPDict.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EGDPDict.swift; sourceTree = "<group>"; };
+		E6D0E6D00000000000000003 /* EGDPDictTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EGDPDictTests.swift; sourceTree = "<group>"; };
 		CEA78FB129646CA100B67E25 /* UserDictTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDictTests.swift; sourceTree = "<group>"; };
 		CEAB00002E228E2000618E64 /* SKKServDestinationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SKKServDestinationTests.swift; sourceTree = "<group>"; };
 		CEAC95562CF34E7700CD6D55 /* Punctuation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Punctuation.swift; sourceTree = "<group>"; };
@@ -621,6 +625,7 @@
 				CE3926533096F05E005C00D5 /* ReadonlyMemoryDict.swift */,
 				CE1B00542BA3DDEB00C830FD /* SKKServDict.swift */,
 				CEA78FAF2964209B00B67E25 /* UserDict.swift */,
+				E6D0E6D00000000000000001 /* EGDPDict.swift */,
 				CED6B4342FFA88860027EB92 /* UserDict+Snapshot.swift */,
 				CEBCA6793094D520006FA951 /* CloudKit */,
 				CEADA44A2B025A0F0026E2BD /* Entry.swift */,
@@ -702,6 +707,7 @@
 				7A1B2C3D4E5F60718293A002 /* ReadonlyMemoryDictMemoryTests.swift */,
 				CE06CA292AAC171B00E80E5E /* FileDictTests.swift */,
 				CEA78FB129646CA100B67E25 /* UserDictTests.swift */,
+				E6D0E6D00000000000000003 /* EGDPDictTests.swift */,
 				CE00C0DE0000000000000004 /* CompletionPresenterTests.swift */,
 				CED6B4362FFA88920027EB92 /* UserDict+SnapshotTests.swift */,
 				CEBCA67A3094D520006FA951 /* CloudKit */,
@@ -1208,6 +1214,7 @@
 				CED7CA3A2A839505004EF988 /* FetchUpdateServiceProtocol.swift in Sources */,
 				CEAC95572CF34E7700CD6D55 /* Punctuation.swift in Sources */,
 				CEA78FB02964209B00B67E25 /* UserDict.swift in Sources */,
+				E6D0E6D00000000000000002 /* EGDPDict.swift in Sources */,
 				CEF08257296D8CBD00646366 /* CandidatesPanel.swift in Sources */,
 				CE39263C3094D57D005C00D5 /* UserDictSyncEngine.swift in Sources */,
 				CEADA44B2B025A0F0026E2BD /* Entry.swift in Sources */,
@@ -1288,6 +1295,7 @@
 				CE8DFE092CBEAA2900A24230 /* Character+AdditionsTests.swift in Sources */,
 				CE2F3B132C030C9A00CE342B /* KeyBindingTests.swift in Sources */,
 				CEA78FB229646CA100B67E25 /* UserDictTests.swift in Sources */,
+				E6D0E6D00000000000000004 /* EGDPDictTests.swift in Sources */,
 				CE00C0DE0000000000000003 /* CompletionPresenterTests.swift in Sources */,
 				CE3926443094D58A005C00D5 /* UserDictSyncerIntegrationTests.swift in Sources */,
 				CE06CA2B2AAC171B00E80E5E /* FileDictTests.swift in Sources */,
