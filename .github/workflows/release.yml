@@ -1,0 +1,156 @@
+name: release # amacSKK only: notarized release of the fork, rebased onto upstream's latest release
+run-name: release
+
+# Started only by hand (amacSKK's input menu links here when upstream has a
+# release the fork has not followed yet).
+#
+# The fork's main is upstream's latest release tag plus one commit. This first
+# rebases that commit onto mtgto/macSKK's latest release, then builds amacSKK,
+# has gw31415/homebrew-tap sign, notarize and staple it, and then moves the tag
+# "stable" to that commit and replaces amacSKK.zip of the release "stable"
+# (named "amacSKK <upstream version> (<run number>)"; amacSKK reads the name).
+# The Cask gw31415/tap/amacskk downloads that asset. A run whose main is
+# already "stable" stops after the rebase.
+#
+# Jobs are split by what they may touch:
+#   rebase    contents: write; runs no upstream code
+#   build     runs upstream code and tests; no secrets
+#   sign      reusable workflow of gw31415/homebrew-tap, which holds the Apple
+#             secrets (see its notarize/amacskk/)
+#   publish   contents: write; creates the tag and the release
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: release
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rebase:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      commit: ${{ steps.r.outputs.commit }}
+      version: ${{ steps.r.outputs.version }}
+    steps:
+      # GITHUB_TOKEN may not push changes to .github/workflows, which upstream
+      # releases usually carry. octo-sts gives a short-lived token that may
+      # (.github/chainguard/amacskk-rebase.sts.yaml).
+      - id: sts
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        with:
+          scope: gw31415/amacSKK
+          identity: amacskk-rebase
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { ref: main, fetch-depth: 0, token: "${{ steps.sts.outputs.token }}" }
+
+      - name: Rebase onto upstream's latest release
+        id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/mtgto/macSKK/releases/latest --jq .tag_name)
+          version=${tag#v}
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected upstream tag ${tag}"; exit 1; }
+          git fetch --no-tags https://github.com/mtgto/macSKK.git "refs/tags/${tag}"
+          base=$(git rev-parse 'FETCH_HEAD^{commit}')
+          if [[ "$(git rev-parse HEAD~1)" != "${base}" ]]; then
+            # main is one commit on top of a release; carry that commit over.
+            old=$(git rev-parse HEAD)
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git rebase --onto "${base}" HEAD~1 || { git status >>"${GITHUB_STEP_SUMMARY}"; exit 1; }
+            git push --force-with-lease=main:"${old}" origin HEAD:main
+            echo "Rebased onto upstream ${tag}" >>"${GITHUB_STEP_SUMMARY}"
+          fi
+          commit=$(git rev-parse HEAD)
+          if [[ "$(git ls-remote origin refs/tags/stable | cut -f1)" == "${commit}" ]]; then
+            echo "stable is already ${commit}" >>"${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          echo "commit=${commit}" >>"${GITHUB_OUTPUT}"
+          echo "version=${version}" >>"${GITHUB_OUTPUT}"
+
+  build:
+    needs: rebase
+    if: needs.rebase.outputs.commit
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { ref: "${{ needs.rebase.outputs.commit }}", persist-credentials: false }
+
+      - name: Select Xcode version
+        run: sudo xcode-select -s '/Applications/Xcode_27.2.app/Contents/Developer'
+
+      - name: Test and build amacSKK.app (unsigned; the tap signs it)
+        env:
+          BUILD: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project macSKK.xcodeproj -scheme macSKK -configuration Debug \
+            DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=- -derivedDataPath build/test test -only-testing:macSKKTests
+          xcodebuild -quiet -project macSKK.xcodeproj -scheme macSKK -configuration Release \
+            DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=- AMACSKK_BUILD="${BUILD}" \
+            -derivedDataPath build/dd -archivePath build/amacSKK.xcarchive archive
+          ditto -c -k --keepParent "build/amacSKK.xcarchive/Products/Library/Input Methods/amacSKK.app" "${RUNNER_TEMP}/amacSKK.app.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: unsigned, path: "${{ runner.temp }}/amacSKK.app.zip" }
+
+  sign:
+    needs: build
+    permissions:
+      id-token: write
+    uses: gw31415/homebrew-tap/.github/workflows/sign.yml@main
+    with: { app: amacskk, artifact: unsigned }
+
+  publish:
+    needs: [rebase, sign]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      COMMIT: ${{ needs.rebase.outputs.commit }}
+      VERSION: ${{ needs.rebase.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { ref: "${{ env.COMMIT }}" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: signed, path: "${{ runner.temp }}/signed" }
+
+      - name: Move stable and replace its asset
+        run: |
+          set -euo pipefail
+          mkdir dist && cp "${RUNNER_TEMP}/signed/amacSKK.app.zip" dist/amacSKK.zip
+          (cd dist && sha256sum -- * >SHA256SUMS)
+          git push --force origin "${COMMIT}:refs/tags/stable"
+
+          title="amacSKK ${VERSION} (${GITHUB_RUN_NUMBER})"
+          notes="mtgto/macSKK ${VERSION} に amacSKK の変更を載せ、Developer ID で署名・公証したビルドです。
+
+          - Commit: ${COMMIT}
+          - Built: $(date -u '+%Y-%m-%d %H:%M UTC') by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+          Install: \`brew install --cask gw31415/tap/amacskk\`. Update: \`brew upgrade --cask --greedy-latest amacskk\`."
+          if ! gh release view stable >/dev/null 2>&1; then
+            gh release create stable --verify-tag --latest --title "${title}" --notes "${notes}"
+          fi
+          # --clobber replaces the asset; a download in those few seconds may fail and can be retried.
+          gh release upload stable dist/* --clobber
+          gh release edit stable --title "${title}" --notes "${notes}"
+          mkdir check && gh release download stable --dir check
+          (cd check && sha256sum -c ../dist/SHA256SUMS)
+          echo "Released ${title}" >>"${GITHUB_STEP_SUMMARY}"
