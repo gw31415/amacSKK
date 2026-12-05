@@ -6,5 +6,7 @@
 	<true/>
 	<key>com.apple.security.temporary-exception.mach-register.global-name</key>
 	<string>net.mtgto.inputmethod.macSKK_Connection</string>
+	<key>com.apple.security.temporary-exception.sbpl</key>
+	<string>(allow network-outbound (remote unix-socket (path-regex #"/neoskkd\.sock$")))</string>
 </dict>
 </plist>
