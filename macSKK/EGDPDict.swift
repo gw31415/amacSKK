@@ -6,7 +6,7 @@ import InputMethodKit
 /**
  * neoskkd を EGDP (Extended goda-skk Dictionary Protocol) で引く辞書。
  *
- * 有効にすると、ユーザー辞書 (skk-jisyo.utf8) の代わりに neoskkd がユーザー辞書を受け持つ。
+ * ユーザー辞書 (skk-jisyo.utf8) の代わりに neoskkd がユーザー辞書を受け持つ。
  * 変換候補は neoskkd が前後の文脈で並べ替えたものをファイル辞書より先に出し、
  * 確定・単語登録・候補の削除は learn・register・purge で neoskkd に知らせる。
  * ローカルのユーザー辞書は読み書きしない (学習した語を無条件に先頭に置かないため)。
@@ -14,7 +14,7 @@ import InputMethodKit
  * 仕様は https://github.com/gw31415/neoskkd/blob/main/docs/protocol.md
  */
 final class EGDPDict: Sendable {
-    /// UserDefaults.app のキー。trueで有効
+    /// 前の版で有効にするのに使っていた UserDefaults.app のキー。今はいつも有効で、``TOMLConfig`` が消す
     nonisolated static let enabledKey = "egdpEnabled"
     /// UserDefaults.app のキー。ソケットのパスを変えるとき
     nonisolated static let socketPathKey = "egdpSocketPath"
@@ -28,10 +28,9 @@ final class EGDPDict: Sendable {
     /// ユニットテストで使う辞書。テストは並列に複数のプロセスで動き UserDefaults を共有するので、設定ではなくこれで有効にする
     nonisolated(unsafe) static var testInstance: EGDPDict?
 
-    /// 有効なときの辞書。無効ならnil
+    /// 辞書。このフォークではいつも neoskkd を引く。ユニットテストでは ``testInstance``
     nonisolated static var shared: EGDPDict? {
-        if isTest() { return testInstance }
-        return UserDefaults.app.bool(forKey: enabledKey) ? instance : nil
+        isTest() ? testInstance : instance
     }
 
     /// 文脈を読む入力先。キーを処理するたびに InputController が設定する

@@ -7,8 +7,12 @@ import UniformTypeIdentifiers
  * 設定を `~/.config/macskk/config.toml` から読む。
  *
  * ファイルの最上位のキーは UserDefaults のキーそのもので (`selectCandidateKeys = "AOEUIDHTN"`)、
- * テーブルは辞書 (`[skkserv]`)、テーブルの配列は辞書の配列 (`[[dateConversions.conversions]]`) になる。
+ * テーブルは辞書、テーブルの配列は辞書の配列 (`[[dateConversions.conversions]]`) になる。
  * 起動時と、ファイルが変わったときに UserDefaults に書き込む。設定画面の代わりに、メニューの「設定…」はこのファイルをエディタで開く。
+ *
+ * 辞書はいつも neoskkd (EGDP) を引く前提で、ほかの辞書の設定 (ファイル辞書・skkserv) や
+ * ユーザー辞書の iCloud 同期の設定は書けない (``unusedKeys``)。書いても無視し、既定値 (使わない) にする。
+ * neoskkd の設定は `[neoskkd]` に書く (`socket = "~/.local/state/neoskkd/neoskkd.sock"`)。
  *
  * - ファイルに書いたキーだけを UserDefaults に書く。書かなかったキーはこれまでの値 (なければ既定値) のまま。
  * - 前に書いたキーをファイルから消すと、UserDefaults からも消して既定値に戻す。
@@ -21,15 +25,59 @@ import UniformTypeIdentifiers
     /// 前にファイルから書いたキーの一覧を覚える UserDefaults のキー
     nonisolated static let appliedKeysKey = "tomlConfigAppliedKeys"
 
-    /// `~/.config/macskk/config.toml`。App Sandbox の中では NSHomeDirectory() がコンテナを指すので本当のホームから作る
-    nonisolated static var fileURL: URL {
-        let home: String
-        if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir {
-            home = String(cString: dir)
-        } else {
-            home = NSHomeDirectory()
+    /// neoskkd を使う前提で要らない設定。ファイルに書いても無視し、UserDefaults からも消して既定値にする
+    nonisolated static let unusedKeys = [
+        UserDefaultsKeys.dictionaries,
+        UserDefaultsKeys.skkservClient,
+        UserDefaultsKeys.skkservAutoDisableThreshold,
+        UserDefaultsKeys.findCompletionFromAllDicts,
+        UserDefaultsKeys.syncSettingsWithiCloud,
+        UserDefaultsKeys.syncedSettingsCategories,
+        UserDefaultsKeys.syncUserDictWithiCloud,
+        EGDPDict.enabledKey,
+        EGDPDict.socketPathKey,
+    ]
+
+    /**
+     * ファイルの内容を UserDefaults に書く値にする。
+     *
+     * ``unusedKeys`` は除き、`[neoskkd]` の `socket` は ``EGDPDict/socketPathKey`` にする (先頭の `~` はホーム)。
+     *
+     * - Returns: UserDefaults に書く値と、無視したキー
+     */
+    nonisolated static func userDefaultsValues(from table: [String: Any]) -> (values: [String: Any], ignored: [String]) {
+        var values = table
+        var ignored: [String] = []
+        for key in unusedKeys where values.removeValue(forKey: key) != nil {
+            ignored.append(key)
         }
-        return URL(filePath: home).appending(path: ".config/macskk/config.toml")
+        if let neoskkd = values.removeValue(forKey: "neoskkd") {
+            if let neoskkd = neoskkd as? [String: Any] {
+                for (key, value) in neoskkd {
+                    if key == "socket", let socket = value as? String {
+                        values[EGDPDict.socketPathKey] = socket.hasPrefix("~/") ? homeDirectory + socket.dropFirst() : socket
+                    } else {
+                        ignored.append("neoskkd.\(key)")
+                    }
+                }
+            } else {
+                ignored.append("neoskkd")
+            }
+        }
+        return (values, ignored)
+    }
+
+    /// 本当のホーム。App Sandbox の中では NSHomeDirectory() がコンテナを指す
+    nonisolated static var homeDirectory: String {
+        if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir {
+            return String(cString: dir)
+        }
+        return NSHomeDirectory()
+    }
+
+    /// `~/.config/macskk/config.toml`
+    nonisolated static var fileURL: URL {
+        URL(filePath: homeDirectory).appending(path: ".config/macskk/config.toml")
     }
 
     private var lastModified: Date?
@@ -54,9 +102,13 @@ import UniformTypeIdentifiers
             logger.error("\(url.path, privacy: .public) を読めませんでした: \(String(describing: error), privacy: .public)")
             return []
         }
+        let (values, ignored) = Self.userDefaultsValues(from: table)
+        if !ignored.isEmpty {
+            logger.warning("\(url.path, privacy: .public) の使わない設定を無視します: \(ignored.sorted().joined(separator: ", "), privacy: .public)")
+        }
         let defaults = UserDefaults.app
         var changed: [String] = []
-        for (key, value) in table {
+        for (key, value) in values {
             if let current = defaults.object(forKey: key), (current as AnyObject).isEqual(value) {
                 continue
             }
@@ -65,11 +117,16 @@ import UniformTypeIdentifiers
         }
         // 前にファイルから書いたのに消されたキーは既定値に戻す
         let previous = defaults.stringArray(forKey: Self.appliedKeysKey) ?? []
-        for key in previous where table[key] == nil {
+        for key in previous where values[key] == nil && !Self.unusedKeys.contains(key) {
             defaults.removeObject(forKey: key)
             changed.append(key)
         }
-        defaults.set(table.keys.sorted(), forKey: Self.appliedKeysKey)
+        // 使わない設定は、前の版やファイルで書かれていても既定値 (使わない) に戻す
+        for key in Self.unusedKeys where values[key] == nil && defaults.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?[key] != nil {
+            defaults.removeObject(forKey: key)
+            changed.append(key)
+        }
+        defaults.set(values.keys.sorted(), forKey: Self.appliedKeysKey)
         if !changed.isEmpty {
             logger.log("\(url.path, privacy: .public) から設定を読みました: \(changed.sorted().joined(separator: ", "), privacy: .public)")
         }
@@ -89,7 +146,8 @@ import UniformTypeIdentifiers
 
     private func reloadIfModified() {
         guard Self.modificationDate(of: Self.fileURL) != lastModified, let settingsViewModel else { return }
-        let changed = applyToUserDefaults()
+        // neoskkd のソケットは接続のたびに読むのでそのまま効く
+        let changed = applyToUserDefaults().filter { $0 != EGDPDict.socketPathKey }
         // iCloud 同期と同じ方法で反映できないキーがあれば終了して読み直させる
         let needsRelaunch = changed.contains { !settingsViewModel.applySyncedValue(key: $0) }
         if needsRelaunch {
@@ -133,17 +191,13 @@ import UniformTypeIdentifiers
     nonisolated static let template = """
         # macSKK の設定。最上位のキーは UserDefaults のキー (macSKK/Settings/UserDefaultsKeys.swift) と同じ。
         # 保存すると反映される。キーを消すと既定値に戻る。
+        # 辞書はいつも neoskkd を引くので、ファイル辞書・skkserv・iCloud 同期の設定は書けない。
         #
         # selectCandidateKeys = "123456789"
         # showAnnotation = true
         #
-        # neoskkd (EGDP) をユーザー辞書の代わりに使う
-        # egdpEnabled = true
-        #
-        # [skkserv]
-        # enabled = true
-        # address = "127.0.0.1"
-        # port = 1178
+        # [neoskkd]
+        # socket = "~/.local/state/neoskkd/neoskkd.sock"
 
         """
 }
