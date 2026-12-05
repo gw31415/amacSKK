@@ -277,6 +277,7 @@ class InputController: IMKInputController {
             return stateMachine.handleUnhandledEvent(event)
         }
 
+        EGDPDict.textInput = textInput
         return stateMachine.handle(Action(keyBind: keyBind, event: event, textInput: textInput))
     }
 
@@ -295,11 +296,6 @@ class InputController: IMKInputController {
         preferenceMenu.addItem(
             withTitle: String(localized: "MenuItemPreference", comment: "Preferences…"),
             action: #selector(showSettings), keyEquivalent: "")
-        if Global.dictionary.hasUnsavedChanges {
-            preferenceMenu.addItem(
-                withTitle: String(localized: "MenuItemSaveDict", comment: "Save User Dictionary"),
-                action: #selector(saveDict), keyEquivalent: "")
-        }
         if !Global.privateMode.value && !Global.dictionary.recentRegisteredCandidates.isEmpty {
             preferenceMenu.addItem(.separator())
             let recentRegisteredCandidatesHeaderItem = NSMenuItem(title: String(localized: "MenuItemUndoRecentRegisteredCandidate"),
@@ -316,11 +312,6 @@ class InputController: IMKInputController {
             }
             preferenceMenu.addItem(.separator())
         }
-        let privateModeItem = NSMenuItem(title: String(localized: "MenuItemPrivateMode", comment: "Private mode"),
-                                         action: #selector(togglePrivateMode),
-                                         keyEquivalent: "")
-        privateModeItem.state = Global.privateMode.value ? .on : .off
-        preferenceMenu.addItem(privateModeItem)
         if targetApp.bundleIdentifier != nil {
             let directModeItem = NSMenuItem(title: String(format: String(localized: "MenuItemDirectInput", comment: "\"%@\"では直接入力"), targetApp.localizedName ?? "?"),
                                             action: #selector(toggleDirectMode),
@@ -338,18 +329,13 @@ class InputController: IMKInputController {
             showMarkerWhenEmptyMenuItem.state = showMarkerWhenEmpty ? .on : .off
             preferenceMenu.addItem(showMarkerWhenEmptyMenuItem)
         }
-        let skkservMenuItem = NSMenuItem(
-            title: String(localized: "MenuItemSKKServ", comment: "SKKServ"),
-            action: #selector(toggleSKKServ),
-            keyEquivalent: "")
-        skkservMenuItem.state = Global.skkservDict != nil ? .on : .off
-        preferenceMenu.addItem(skkservMenuItem)
         #if DEBUG
         // デバッグ用
         preferenceMenu.addItem(
             withTitle: "Show Panel",
             action: #selector(showPanel), keyEquivalent: "")
         #endif
+        if let item = AmacSKKRelease.shared.menuItem(action: #selector(openAmacSKKRelease)) { preferenceMenu.addItem(.separator()); preferenceMenu.addItem(item) }
         return preferenceMenu
     }
 
@@ -405,12 +391,18 @@ class InputController: IMKInputController {
     }
 
     @objc func showSettings() {
+        // 設定画面の代わりに ~/.config/amacskk/config.toml をエディタで開く
+        if TOMLConfig.shared.openInEditor() { return }
         if #available(macOS 14, *) {
             NotificationCenter.default.post(name: notificationNameOpenSettings, object: nil)
         } else {
             NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    @objc func openAmacSKKRelease() {
+        AmacSKKRelease.shared.open()
     }
 
     @objc func saveDict() {
