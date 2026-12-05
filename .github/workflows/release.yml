@@ -1,0 +1,246 @@
+name: release # amacSKK only: notarized release of the fork, rebased onto upstream's latest release
+run-name: release
+
+# Started only by hand (amacSKK's input menu links here when upstream has a
+# release the fork has not followed yet).
+#
+# The fork's main is upstream's latest release tag plus one commit. This first
+# rebases that commit onto mtgto/macSKK's latest release, then builds amacSKK,
+# has gw31415/homebrew-tap sign, notarize and staple it, and publishes it as the
+# release amacSKK-<upstream version>-<run number> (amacSKK reads the tag). Last
+# it installs the Cask gw31415/tap/amacskk with that version on macOS and pushes
+# the bumped Cask to the tap's main, so that `brew upgrade` picks it up. A run
+# whose main already has a release stops after the rebase.
+#
+# Jobs are split by what they may touch:
+#   rebase    pushes main (octo-sts amacskk-rebase); runs no upstream code
+#   build     runs upstream code and tests; no secrets
+#   sign      reusable workflow of gw31415/homebrew-tap, which holds the Apple
+#             secrets (see its notarize/amacskk/)
+#   publish   contents: write; creates the tag and the release
+#   cask      installs the bumped Cask from a local tap; no secrets
+#   tap       pushes the Cask as inert data to the tap's main (octo-sts
+#             amacskk-release of gw31415/homebrew-tap)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: release
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rebase:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      commit: ${{ steps.r.outputs.commit }}
+      version: ${{ steps.r.outputs.version }}
+    steps:
+      # GITHUB_TOKEN may not push changes to .github/workflows, which upstream
+      # releases usually carry. octo-sts gives a short-lived token that may
+      # (.github/chainguard/amacskk-rebase.sts.yaml).
+      - id: sts
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        with:
+          scope: gw31415/amacSKK
+          identity: amacskk-rebase
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { ref: main, fetch-depth: 0, token: "${{ steps.sts.outputs.token }}" }
+
+      - name: Rebase onto upstream's latest release
+        id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/mtgto/macSKK/releases/latest --jq .tag_name)
+          version=${tag#v}
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Unexpected upstream tag ${tag}"; exit 1; }
+          git fetch --no-tags https://github.com/mtgto/macSKK.git "refs/tags/${tag}"
+          base=$(git rev-parse 'FETCH_HEAD^{commit}')
+          if [[ "$(git rev-parse HEAD~1)" != "${base}" ]]; then
+            # main is one commit on top of a release; carry that commit over.
+            old=$(git rev-parse HEAD)
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git rebase --onto "${base}" HEAD~1 || { git status >>"${GITHUB_STEP_SUMMARY}"; exit 1; }
+            git push --force-with-lease=main:"${old}" origin HEAD:main
+            echo "Rebased onto upstream ${tag}" >>"${GITHUB_STEP_SUMMARY}"
+          fi
+          commit=$(git rev-parse HEAD)
+          released=$(git ls-remote origin 'refs/tags/amacSKK-*' | awk -v c="${commit}" '$1 == c { sub("refs/tags/", "", $2); print $2 }')
+          if [[ -n "${released}" ]]; then
+            echo "${commit} is already released as ${released}" >>"${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          echo "commit=${commit}" >>"${GITHUB_OUTPUT}"
+          echo "version=${version}" >>"${GITHUB_OUTPUT}"
+
+  build:
+    needs: rebase
+    if: needs.rebase.outputs.commit
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { ref: "${{ needs.rebase.outputs.commit }}", persist-credentials: false }
+
+      - name: Select Xcode version
+        run: sudo xcode-select -s '/Applications/Xcode_27.2.app/Contents/Developer'
+
+      - name: Test and build amacSKK.app (unsigned; the tap signs it)
+        env:
+          BUILD: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project macSKK.xcodeproj -scheme macSKK -configuration Debug \
+            DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=- -derivedDataPath build/test test -only-testing:macSKKTests
+          xcodebuild -quiet -project macSKK.xcodeproj -scheme macSKK -configuration Release \
+            DEVELOPMENT_TEAM= CODE_SIGN_IDENTITY=- AMACSKK_BUILD="${BUILD}" \
+            -derivedDataPath build/dd -archivePath build/amacSKK.xcarchive archive
+          ditto -c -k --keepParent "build/amacSKK.xcarchive/Products/Library/Input Methods/amacSKK.app" "${RUNNER_TEMP}/amacSKK.app.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: unsigned, path: "${{ runner.temp }}/amacSKK.app.zip" }
+
+  sign:
+    needs: build
+    permissions:
+      id-token: write
+    uses: gw31415/homebrew-tap/.github/workflows/sign.yml@main
+    with: { app: amacskk, artifact: unsigned }
+
+  publish:
+    needs: [rebase, sign]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.p.outputs.tag }}
+      sha256: ${{ steps.p.outputs.sha256 }}
+    env:
+      COMMIT: ${{ needs.rebase.outputs.commit }}
+      VERSION: ${{ needs.rebase.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { ref: "${{ env.COMMIT }}" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: signed, path: "${{ runner.temp }}/signed" }
+
+      - name: Create the release
+        id: p
+        run: |
+          set -euo pipefail
+          tag="amacSKK-${VERSION}-${GITHUB_RUN_NUMBER}"
+          mkdir dist && cp "${RUNNER_TEMP}/signed/amacSKK.app.zip" dist/amacSKK.zip
+          (cd dist && sha256sum -- * >SHA256SUMS)
+          git push origin "${COMMIT}:refs/tags/${tag}"
+
+          notes="mtgto/macSKK ${VERSION} に amacSKK の変更を載せ、Developer ID で署名・公証したビルドです。
+
+          - Commit: ${COMMIT}
+          - Built by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+          Install: \`brew install --cask gw31415/tap/amacskk\`. Update: \`brew upgrade --cask amacskk\`."
+          gh release create "${tag}" dist/* --verify-tag --latest \
+            --title "amacSKK ${VERSION} (${GITHUB_RUN_NUMBER})" --notes "${notes}"
+          mkdir check && gh release download "${tag}" --dir check
+          (cd check && sha256sum -c ../dist/SHA256SUMS)
+          echo "tag=${tag}" >>"${GITHUB_OUTPUT}"
+          echo "sha256=$(cut -d' ' -f1 <(grep ' amacSKK.zip$' dist/SHA256SUMS))" >>"${GITHUB_OUTPUT}"
+          echo "Released ${tag}" >>"${GITHUB_STEP_SUMMARY}"
+
+  cask:
+    needs: [rebase, publish]
+    runs-on: xcode-27
+    permissions: {}
+    outputs:
+      changed: ${{ steps.c.outputs.changed }}
+      cask: ${{ steps.c.outputs.cask }}
+    env:
+      VERSION: ${{ needs.rebase.outputs.version }}
+      SHA256: ${{ needs.publish.outputs.sha256 }}
+    steps:
+      - name: Bump the Cask and install it from a local tap
+        id: c
+        run: |
+          set -euo pipefail
+          [[ "${SHA256}" =~ ^[0-9a-f]{64}$ ]]
+          git clone --no-tags https://github.com/gw31415/homebrew-tap.git tap
+          cask=tap/Casks/amacskk.rb
+          sed -i '' -E \
+            -e "s/^  version \".*\"$/  version \"${VERSION},${GITHUB_RUN_NUMBER}\"/" \
+            -e "s/^  sha256 .*$/  sha256 \"${SHA256}\"/" "${cask}"
+          grep -Fx "  version \"${VERSION},${GITHUB_RUN_NUMBER}\"" "${cask}"
+          grep -Fx "  sha256 \"${SHA256}\"" "${cask}"
+          git -C tap -c user.name=ci -c user.email=ci@localhost commit -qam "amacskk ${VERSION},${GITHUB_RUN_NUMBER}"
+
+          brew tap gw31415/tap "${PWD}/tap"
+          # Homebrew 7 loads Casks only from taps the user has trusted.
+          brew trust --tap gw31415/tap 2>/dev/null || true
+          brew style gw31415/tap/amacskk
+          brew install --cask gw31415/tap/amacskk
+          app="${HOME}/Library/Input Methods/amacSKK.app"
+          codesign --verify --deep --strict "${app}"
+          codesign -dvvv "${app}" 2>&1 | grep -F 'Authority=Developer ID Application:'
+          xcrun stapler validate "${app}"
+          [[ "$(plutil -extract CFBundleShortVersionString raw -o - "${app}/Contents/Info.plist")" == "${VERSION}" ]]
+          [[ "$(plutil -extract AmacSKKBuild raw -o - "${app}/Contents/Info.plist")" == "${GITHUB_RUN_NUMBER}" ]]
+          brew uninstall --cask gw31415/tap/amacskk
+
+          echo "changed=$([[ -n "$(git -C tap diff HEAD~1 --name-only)" ]] && echo true || echo false)" >>"${GITHUB_OUTPUT}"
+          echo "cask=$(base64 <"${cask}" | tr -d '\n')" >>"${GITHUB_OUTPUT}"
+
+  tap:
+    needs: [rebase, cask]
+    if: needs.cask.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    concurrency: amacskk-homebrew-tap
+    env:
+      VERSION: ${{ needs.rebase.outputs.version }}
+      CASK: ${{ needs.cask.outputs.cask }}
+    steps:
+      # No checkout and no tap scripts here: the Cask checked by the job
+      # "cask" is written as data, and only then is the tap token minted.
+      - name: Prepare the Cask on the latest tap
+        run: |
+          set -euo pipefail
+          [[ "${CASK}" =~ ^[A-Za-z0-9+/=]+$ ]] && (( ${#CASK} <= 65536 ))
+          git clone --no-tags https://github.com/gw31415/homebrew-tap.git tap
+          printf '%s' "${CASK}" | base64 --decode >tap/Casks/amacskk.rb
+          grep -Fx "  version \"${VERSION},${GITHUB_RUN_NUMBER}\"" tap/Casks/amacskk.rb
+          [[ "$(git -C tap status --porcelain)" == " M Casks/amacskk.rb" ]]
+          git -C tap config user.name 'github-actions[bot]'
+          git -C tap config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C tap commit -qam "amacskk ${VERSION},${GITHUB_RUN_NUMBER}"
+
+      - id: sts
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        with:
+          scope: gw31415/homebrew-tap
+          identity: amacskk-release
+
+      # The tap's main lets octo-sts push without a pull request, so the Cask
+      # is updated with no review (Ama's choice; the job "cask" checked it).
+      - name: Push the Cask to the tap's main
+        working-directory: tap
+        env:
+          GH_TOKEN: ${{ steps.sts.outputs.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git push origin HEAD:main
+          echo "Cask amacskk ${VERSION},${GITHUB_RUN_NUMBER}: https://github.com/gw31415/homebrew-tap/commit/$(git rev-parse HEAD)" >>"${GITHUB_STEP_SUMMARY}"
