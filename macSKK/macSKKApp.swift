@@ -51,6 +51,8 @@ struct macSKKApp: App {
         // 環境設定の初期値をSettingsViewModelより先に行う
         Self.setupUserDefaults()
         Self.migrateUserDefaults()
+        // ~/.config/amacskk/config.toml の設定を SettingsViewModel が読む前に UserDefaults に書く
+        if !isTest() { TOMLConfig.shared.applyToUserDefaults() }
         do {
             dictionariesDirectoryUrl = try FileManager.default.url(
                 for: .documentDirectory,
@@ -81,9 +83,8 @@ struct macSKKApp: App {
             do {
                 let kanaRuleFileURL = Bundle.main.url(forResource: "kana-rule", withExtension: "conf")!
                 Global.defaultKanaRule = try Romaji(contentsOf: kanaRuleFileURL, initialRomaji: nil)
-                let settingsDirectoryURL = try FileManager.default.url(
-                    for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: false
-                ).appending(path: "Settings")
+                // ローマ字かな変換ルール (kana-rule*.conf) はコンテナの外の ~/.config/amacskk から読む
+                let settingsDirectoryURL = TOMLConfig.fileURL.deletingLastPathComponent().resolvingSymlinksInPath()
                 settingsWatcher = try SettingsWatcher(settingsDirectoryURL: settingsDirectoryURL)
             } catch {
                 fatalError("ローマ字かな変換ルールの読み込みでエラーが発生しました: \(error)")
@@ -119,12 +120,13 @@ struct macSKKApp: App {
                 logger.error("辞書の読み込みに失敗しました")
             }
             setupNotification()
-            setupReleaseFetcher()
+            AmacSKKRelease.shared.start() // upstream の代わりに amacSKK のリリースを確かめる
             setupDirectMode()
             setupSettingsNotification()
             // 取り込んだ設定がGlobalの各要素を更新するため、他の初期化が終わったあとに開始する
             settingsViewModel.startSyncSettingsWithiCloudIfEnabled()
             settingsViewModel.startSyncUserDictWithiCloudIfEnabled()
+            TOMLConfig.shared.watch(settingsViewModel: settingsViewModel)
         }
     }
 
