@@ -81,6 +81,24 @@ final class TOMLConfigTests: XCTestCase {
         XCTAssertEqual((table["nested"] as? [Any])?.count, 2)
     }
 
+    func testUserDefaultsValues() throws {
+        let table = try TOML.parse("""
+            selectCandidateKeys = "AOEUIDHTN"
+            dictionaries = []
+            egdpEnabled = true
+            [skkserv]
+            enabled = true
+            [neoskkd]
+            socket = "~/run/neoskkd.sock"
+            unknown = 1
+            """)
+        let (values, ignored) = TOMLConfig.userDefaultsValues(from: table)
+        XCTAssertEqual(values["selectCandidateKeys"] as? String, "AOEUIDHTN")
+        XCTAssertEqual(values[EGDPDict.socketPathKey] as? String, TOMLConfig.homeDirectory + "/run/neoskkd.sock")
+        XCTAssertEqual(Set(values.keys), ["selectCandidateKeys", EGDPDict.socketPathKey])
+        XCTAssertEqual(Set(ignored), ["dictionaries", "egdpEnabled", "skkserv", "neoskkd.unknown"])
+    }
+
     func testErrors() {
         for text in [
             "a = ",

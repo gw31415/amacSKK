@@ -296,11 +296,6 @@ class InputController: IMKInputController {
         preferenceMenu.addItem(
             withTitle: String(localized: "MenuItemPreference", comment: "Preferences…"),
             action: #selector(showSettings), keyEquivalent: "")
-        if Global.dictionary.hasUnsavedChanges {
-            preferenceMenu.addItem(
-                withTitle: String(localized: "MenuItemSaveDict", comment: "Save User Dictionary"),
-                action: #selector(saveDict), keyEquivalent: "")
-        }
         if !Global.privateMode.value && !Global.dictionary.recentRegisteredCandidates.isEmpty {
             preferenceMenu.addItem(.separator())
             let recentRegisteredCandidatesHeaderItem = NSMenuItem(title: String(localized: "MenuItemUndoRecentRegisteredCandidate"),
@@ -339,12 +334,6 @@ class InputController: IMKInputController {
             showMarkerWhenEmptyMenuItem.state = showMarkerWhenEmpty ? .on : .off
             preferenceMenu.addItem(showMarkerWhenEmptyMenuItem)
         }
-        let skkservMenuItem = NSMenuItem(
-            title: String(localized: "MenuItemSKKServ", comment: "SKKServ"),
-            action: #selector(toggleSKKServ),
-            keyEquivalent: "")
-        skkservMenuItem.state = Global.skkservDict != nil ? .on : .off
-        preferenceMenu.addItem(skkservMenuItem)
         #if DEBUG
         // デバッグ用
         preferenceMenu.addItem(
