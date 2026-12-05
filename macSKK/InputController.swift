@@ -406,6 +406,8 @@ class InputController: IMKInputController {
     }
 
     @objc func showSettings() {
+        // 設定画面の代わりに ~/.config/macskk/config.toml をエディタで開く
+        if TOMLConfig.shared.openInEditor() { return }
         if #available(macOS 14, *) {
             NotificationCenter.default.post(name: notificationNameOpenSettings, object: nil)
         } else {

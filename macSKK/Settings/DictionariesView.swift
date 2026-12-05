@@ -7,7 +7,6 @@ struct DictionariesView: View {
     @ObservedObject var settingsViewModel: SettingsViewModel
     @State private var selectedDictSetting: DictSetting?
     @State var isShowingSkkservSheet: Bool = false
-    @AppStorage(EGDPDict.enabledKey, store: .app) private var egdpEnabled = false
 
     var body: some View {
         VStack {
@@ -21,19 +20,6 @@ struct DictionariesView: View {
                     }
                 } header: {
                     Text("SettingsNameUserDictTitle")
-                }
-                Section {
-                    Toggle(isOn: $egdpEnabled) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: EGDPDict.defaultSocketPath)
-                                .font(.body)
-                            Text(verbatim: "有効にすると、ユーザー辞書の代わりに neoskkd が文脈で候補を並べ、確定・単語登録・削除を記録します")
-                                .font(.footnote)
-                        }
-                    }
-                    .toggleStyle(.switch)
-                } header: {
-                    Text(verbatim: "neoskkd (EGDP)")
                 }
                 Section {
                     HStack {

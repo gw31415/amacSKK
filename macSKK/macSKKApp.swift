@@ -51,6 +51,8 @@ struct macSKKApp: App {
         // 環境設定の初期値をSettingsViewModelより先に行う
         Self.setupUserDefaults()
         Self.migrateUserDefaults()
+        // ~/.config/macskk/config.toml の設定を SettingsViewModel が読む前に UserDefaults に書く
+        if !isTest() { TOMLConfig.shared.applyToUserDefaults() }
         do {
             dictionariesDirectoryUrl = try FileManager.default.url(
                 for: .documentDirectory,
@@ -125,6 +127,7 @@ struct macSKKApp: App {
             // 取り込んだ設定がGlobalの各要素を更新するため、他の初期化が終わったあとに開始する
             settingsViewModel.startSyncSettingsWithiCloudIfEnabled()
             settingsViewModel.startSyncUserDictWithiCloudIfEnabled()
+            TOMLConfig.shared.watch(settingsViewModel: settingsViewModel)
         }
     }
 
