@@ -259,6 +259,8 @@ final class EGDPDict: Sendable {
         let path: @Sendable () -> String
         private let lock = NSLock()
         private var fd: Int32 = -1
+        /// つないでいるソケットのパス
+        private var connectedPath: String?
         private var buffer = Data()
         private var lastID: Int64 = 0
         private var retryAfter = Date.distantPast
@@ -280,6 +282,10 @@ final class EGDPDict: Sendable {
             defer { lock.unlock() }
             // 使い回した接続は neoskkd の再起動などで切れていることがあるので、一度だけつなぎ直して送り直す
             for attempt in 0..<2 {
+                // ソケットのパスの設定が変わったらつなぎ直す
+                if fd >= 0 && connectedPath != path() {
+                    disconnect()
+                }
                 let reused = fd >= 0
                 if !reused {
                     guard Date() >= retryAfter else { return nil }
@@ -325,7 +331,8 @@ final class EGDPDict: Sendable {
             var addr = sockaddr_un()
             addr.sun_family = sa_family_t(AF_UNIX)
             let capacity = MemoryLayout.size(ofValue: addr.sun_path)
-            let fits = path().withCString { cPath in
+            let path = path()
+            let fits = path.withCString { cPath in
                 guard strlen(cPath) < capacity else { return false }
                 withUnsafeMutableBytes(of: &addr.sun_path) { buf in
                     _ = strlcpy(buf.baseAddress!.assumingMemoryBound(to: CChar.self), cPath, capacity)
@@ -353,6 +360,7 @@ final class EGDPDict: Sendable {
             setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
             setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
             fd = sock
+            connectedPath = path
             buffer.removeAll()
             return true
         }
