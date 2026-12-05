@@ -15,8 +15,7 @@ extension UserDict {
 
         nonisolated func refer(_ yomi: String, option: DictReferringOption? = nil) -> [Word] {
             guard let userDict else { return [] }
-            // neoskkd (EGDP) はユーザー辞書を除いて (no_user) 引く
-            if privateMode && ignoreUserDictInPrivateMode && !(userDict is EGDPDict.Session) { return [] }
+            if privateMode && ignoreUserDictInPrivateMode { return [] }
             return userDict.refer(yomi, option: option)
         }
 
@@ -165,7 +164,7 @@ extension UserDict {
             if prefix.isEmpty { return [] }
             var results: [String] = []
             var seen = Set<String>()
-            if !privateMode || !ignoreUserDictInPrivateMode || userDict is EGDPDict.Session {
+            if !privateMode || !ignoreUserDictInPrivateMode {
                 if let userDict {
                     for yomi in userDict.findCompletions(prefix: prefix) {
                         if seen.insert(yomi).inserted { results.append(yomi) }

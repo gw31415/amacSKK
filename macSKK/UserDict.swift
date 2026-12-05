@@ -142,12 +142,10 @@ enum UserDictAddSource {
      *   - option: 辞書を引くときに接頭辞や接尾辞から検索するかどうか。nilなら通常のエントリから検索する
      */
     @MainActor func referDicts(_ yomi: String, option: DictReferringOption? = nil) -> [Candidate] {
-        // neoskkd (EGDP) を使うときは読みの前後の文字列も渡す
-        let snapshot = snapshot(egdpContext: EGDPDict.currentContext())
         guard let skkservDict = Global.skkservDict else {
-            return snapshot.referDicts(yomi, option: option, findFromAllDicts: true)
+            return snapshot().referDicts(yomi, option: option, findFromAllDicts: true)
         }
-        let (candidates, skkservResults) = snapshot.referDicts(yomi,
+        let (candidates, skkservResults) = snapshot().referDicts(yomi,
                                                                  option: option,
                                                                  findFromAllDicts: true,
                                                                  skkservDict: skkservDict)
@@ -155,18 +153,15 @@ enum UserDictAddSource {
         return candidates
     }
 
-    /// - Parameter egdpContext: neoskkd (EGDP) を使うとき、変換する読みの前後の文字列
-    func snapshot(egdpContext: EGDPDict.Context? = nil) -> Snapshot {
+    func snapshot() -> Snapshot {
         Snapshot(
-            // neoskkd (EGDP) を使うときはユーザー辞書の代わりに neoskkd を引く
-            userDict: EGDPDict.shared?.session(context: egdpContext,
-                                               noUser: privateMode.value && ignoreUserDictInPrivateMode.value)
-                ?? (userDict as? FileDict)?.searchable ?? (userDict as? any SearchableDict),
+            // neoskkd (EGDP) を使うときはユーザー辞書の代わりに neoskkd を読みの前後の文字列とともに引く
+            userDict: EGDPDict.shared?.session(context: EGDPDict.currentContext(), noUser: privateMode.value && ignoreUserDictInPrivateMode.value) ?? (userDict as? FileDict)?.searchable ?? (userDict as? any SearchableDict),
             dicts: dicts.compactMap { ($0 as? FileDict)?.searchable ?? ($0 as? any SearchableDict) },
             dateYomis: dateYomis,
             dateConversions: dateConversions,
             privateMode: privateMode.value,
-            ignoreUserDictInPrivateMode: ignoreUserDictInPrivateMode.value
+            ignoreUserDictInPrivateMode: ignoreUserDictInPrivateMode.value && EGDPDict.shared == nil // neoskkd は no_user で除く
         )
     }
 
@@ -193,9 +188,7 @@ enum UserDictAddSource {
      * ユーザー辞書以外の辞書は参照しない。
      */
     @MainActor func reverseRefer(_ word: String) -> String? {
-        if let egdp = EGDPDict.shared {
-            return privateMode.value && ignoreUserDictInPrivateMode.value ? nil : egdp.reverseRefer(word)
-        }
+        if let egdp = EGDPDict.shared { return privateMode.value && ignoreUserDictInPrivateMode.value ? nil : egdp.reverseRefer(word) }
         if let userDict = userDict {
             if !privateMode.value || !ignoreUserDictInPrivateMode.value {
                 if let yomi = userDict.reverseRefer(word) {

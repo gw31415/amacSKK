@@ -9,7 +9,7 @@
 // このディレクトリに Local.xcconfig を作成して設定を上書きしてください。
 // 詳細は .github/CONTRIBUTING.md を参照してください。
 
-MACSKK_ENTITLEMENTS = macSKK/macSKK.entitlements
+MACSKK_ENTITLEMENTS = macSKK/macSKK-EGDP.entitlements // neoskkd (EGDP) のソケットと ~/.config/macskk を開ける
 MACSKK_PROVISIONING_PROFILE =
 
 CODE_SIGN_STYLE = Automatic
