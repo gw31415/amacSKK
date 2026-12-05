@@ -7,7 +7,7 @@ import Foundation
 struct UpdateChecker {
     // atomをパースして返すので新しい順で返す
     func fetch() async throws -> Release {
-        let service = NSXPCConnection(serviceName: "net.mtgto.inputmethod.macSKK.FetchUpdateService")
+        let service = NSXPCConnection(serviceName: "io.github.gw31415.inputmethod.amacSKK.FetchUpdateService")
         service.remoteObjectInterface = NSXPCInterface(with: (any FetchUpdateServiceProtocol).self)
         service.resume()
         
