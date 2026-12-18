@@ -2,8 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>AmacSKKBuild</key>
+	<string>$(AMACSKK_BUILD)</string>
 	<key>InputMethodConnectionName</key>
-	<string>net.mtgto.inputmethod.macSKK_Connection</string>
+	<string>io.github.gw31415.inputmethod.amacSKK_Connection</string>
 	<key>InputMethodServerControllerClass</key>
 	<string>InputController</string>
 	<key>TISIntendedLanguage</key>
@@ -14,10 +16,10 @@
 	<dict>
 		<key>tsInputModeListKey</key>
 		<dict>
-			<key>net.mtgto.inputmethod.macSKK.ascii</key>
+			<key>io.github.gw31415.inputmethod.amacSKK.ascii</key>
 			<dict>
 				<key>TISInputSourceID</key>
-				<string>net.mtgto.inputmethod.macSKK.ascii</string>
+				<string>io.github.gw31415.inputmethod.amacSKK.ascii</string>
 				<key>TISIntendedLanguage</key>
 				<string>en</string>
 				<key>tsInputModeDefaultStateKey</key>
@@ -35,10 +37,10 @@
 				<key>tsInputModeScriptKey</key>
 				<string>smRoman</string>
 			</dict>
-			<key>net.mtgto.inputmethod.macSKK.hiragana</key>
+			<key>io.github.gw31415.inputmethod.amacSKK.hiragana</key>
 			<dict>
 				<key>TISInputSourceID</key>
-				<string>net.mtgto.inputmethod.macSKK.hiragana</string>
+				<string>io.github.gw31415.inputmethod.amacSKK.hiragana</string>
 				<key>TISIntendedLanguage</key>
 				<string>ja</string>
 				<key>tsInputModeDefaultStateKey</key>
@@ -56,10 +58,10 @@
 				<key>tsInputModeScriptKey</key>
 				<string>smJapanese</string>
 			</dict>
-			<key>net.mtgto.inputmethod.macSKK.katakana</key>
+			<key>io.github.gw31415.inputmethod.amacSKK.katakana</key>
 			<dict>
 				<key>TISInputSourceID</key>
-				<string>net.mtgto.inputmethod.macSKK.katakana</string>
+				<string>io.github.gw31415.inputmethod.amacSKK.katakana</string>
 				<key>TISIntendedLanguage</key>
 				<string>ja</string>
 				<key>tsInputModeDefaultStateKey</key>
@@ -77,10 +79,10 @@
 				<key>tsInputModeScriptKey</key>
 				<string>smJapanese</string>
 			</dict>
-			<key>net.mtgto.inputmethod.macSKK.hankaku</key>
+			<key>io.github.gw31415.inputmethod.amacSKK.hankaku</key>
 			<dict>
 				<key>TISInputSourceID</key>
-				<string>net.mtgto.inputmethod.macSKK.hankaku</string>
+				<string>io.github.gw31415.inputmethod.amacSKK.hankaku</string>
 				<key>TISIntendedLanguage</key>
 				<string>ja</string>
 				<key>tsInputModeDefaultStateKey</key>
@@ -98,10 +100,10 @@
 				<key>tsInputModeScriptKey</key>
 				<string>smJapanese</string>
 			</dict>
-			<key>net.mtgto.inputmethod.macSKK.eisu</key>
+			<key>io.github.gw31415.inputmethod.amacSKK.eisu</key>
 			<dict>
 				<key>TISInputSourceID</key>
-				<string>net.mtgto.inputmethod.macSKK.eisu</string>
+				<string>io.github.gw31415.inputmethod.amacSKK.eisu</string>
 				<key>TISIntendedLanguage</key>
 				<string>ja</string>
 				<key>tsInputModeDefaultStateKey</key>
@@ -122,11 +124,11 @@
 		</dict>
 		<key>tsVisibleInputModeOrderedArrayKey</key>
 		<array>
-			<string>net.mtgto.inputmethod.macSKK.ascii</string>
-			<string>net.mtgto.inputmethod.macSKK.hiragana</string>
-			<string>net.mtgto.inputmethod.macSKK.katakana</string>
-			<string>net.mtgto.inputmethod.macSKK.hankaku</string>
-			<string>net.mtgto.inputmethod.macSKK.eisu</string>
+			<string>io.github.gw31415.inputmethod.amacSKK.ascii</string>
+			<string>io.github.gw31415.inputmethod.amacSKK.hiragana</string>
+			<string>io.github.gw31415.inputmethod.amacSKK.katakana</string>
+			<string>io.github.gw31415.inputmethod.amacSKK.hankaku</string>
+			<string>io.github.gw31415.inputmethod.amacSKK.eisu</string>
 		</array>
 	</dict>
 	<key>tsInputMethodCharacterRepertoireKey</key>

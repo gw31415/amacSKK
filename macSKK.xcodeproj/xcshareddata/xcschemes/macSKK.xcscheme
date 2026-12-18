@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "CE5ECF312957034B00E7BE7D"
-               BuildableName = "macSKK.app"
+               BuildableName = "amacSKK.app"
                BlueprintName = "macSKK"
                ReferencedContainer = "container:macSKK.xcodeproj">
             </BuildableReference>
@@ -52,7 +52,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "CE5ECF312957034B00E7BE7D"
-            BuildableName = "macSKK.app"
+            BuildableName = "amacSKK.app"
             BlueprintName = "macSKK"
             ReferencedContainer = "container:macSKK.xcodeproj">
          </BuildableReference>
@@ -76,7 +76,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "CE5ECF312957034B00E7BE7D"
-            BuildableName = "macSKK.app"
+            BuildableName = "amacSKK.app"
             BlueprintName = "macSKK"
             ReferencedContainer = "container:macSKK.xcodeproj">
          </BuildableReference>

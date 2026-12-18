@@ -808,11 +808,11 @@ struct IMEState {
 
 // 入力モード (値はTISInputSourceID)
 enum InputMode: String, CaseIterable {
-    case hiragana = "net.mtgto.inputmethod.macSKK.hiragana"
-    case katakana = "net.mtgto.inputmethod.macSKK.katakana"
-    case hankaku = "net.mtgto.inputmethod.macSKK.hankaku"  // 半角カタカナ
-    case eisu = "net.mtgto.inputmethod.macSKK.eisu"  // 全角英数
-    case direct = "net.mtgto.inputmethod.macSKK.ascii"  // 直接入力
+    case hiragana = "io.github.gw31415.inputmethod.amacSKK.hiragana"
+    case katakana = "io.github.gw31415.inputmethod.amacSKK.katakana"
+    case hankaku = "io.github.gw31415.inputmethod.amacSKK.hankaku"  // 半角カタカナ
+    case eisu = "io.github.gw31415.inputmethod.amacSKK.eisu"  // 全角英数
+    case direct = "io.github.gw31415.inputmethod.amacSKK.ascii"  // 直接入力
 
     // InputModeSettingsViewで使用
     var localizedLabel: String {

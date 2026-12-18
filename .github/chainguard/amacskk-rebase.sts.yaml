@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/octo-sts/app/refs/heads/main/pkg/octosts/octosts.TrustPolicy.json
+
+# Lets this repository's release workflow push the rebased main. Upstream
+# releases change .github/workflows, which GITHUB_TOKEN may not push.
+issuer: https://token.actions.githubusercontent.com
+audience: octo-sts.dev
+subject_pattern: '^repo:gw31415(@24710985)?/amacSKK(@1484664734)?:ref:refs/heads/main$'
+
+claim_pattern:
+  repository: '^gw31415/amacSKK$'
+  repository_id: '^1484664734$'
+  repository_owner_id: '^24710985$'
+  event_name: '^(schedule|workflow_dispatch)$'
+  ref: '^refs/heads/main$'
+  runner_environment: '^github-hosted$'
+  workflow_ref: '^gw31415/amacSKK/\.github/workflows/release\.yml@refs/heads/main$'
+
+permissions:
+  contents: write
+  workflows: write

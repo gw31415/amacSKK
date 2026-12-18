@@ -155,12 +155,13 @@ enum UserDictAddSource {
 
     func snapshot() -> Snapshot {
         Snapshot(
-            userDict: (userDict as? FileDict)?.searchable ?? (userDict as? any SearchableDict),
+            // neoskkd (EGDP) を使うときはユーザー辞書の代わりに neoskkd を読みの前後の文字列とともに引く
+            userDict: EGDPDict.shared?.session(context: EGDPDict.currentContext(), noUser: privateMode.value && ignoreUserDictInPrivateMode.value) ?? (userDict as? FileDict)?.searchable ?? (userDict as? any SearchableDict),
             dicts: dicts.compactMap { ($0 as? FileDict)?.searchable ?? ($0 as? any SearchableDict) },
             dateYomis: dateYomis,
             dateConversions: dateConversions,
             privateMode: privateMode.value,
-            ignoreUserDictInPrivateMode: ignoreUserDictInPrivateMode.value
+            ignoreUserDictInPrivateMode: ignoreUserDictInPrivateMode.value && EGDPDict.shared == nil // neoskkd は no_user で除く
         )
     }
 
@@ -187,6 +188,7 @@ enum UserDictAddSource {
      * ユーザー辞書以外の辞書は参照しない。
      */
     @MainActor func reverseRefer(_ word: String) -> String? {
+        if let egdp = EGDPDict.shared { return privateMode.value && ignoreUserDictInPrivateMode.value ? nil : egdp.reverseRefer(word) }
         if let userDict = userDict {
             if !privateMode.value || !ignoreUserDictInPrivateMode.value {
                 if let yomi = userDict.reverseRefer(word) {
@@ -210,7 +212,12 @@ enum UserDictAddSource {
     @MainActor func add(yomi: String, word: Word, source: UserDictAddSource) {
         logger.log("ユーザー辞書に読み \(yomi, privacy: .public), 変換 \(word.word, privacy: .public) を登録する")
         if !privateMode.value {
-            if let dict = userDict as? FileDict {
+            // neoskkd (EGDP) を使うときは neoskkd だけがユーザー辞書を持つ
+            if let egdp = EGDPDict.shared {
+                if egdp.send(source == .registering ? .register : .learn, yomi: yomi, word: word) && source == .registering {
+                    addRecentRegisteredCandidate(yomi: yomi, word: word)
+                }
+            } else if let dict = userDict as? FileDict {
                 dict.add(yomi: yomi, word: word)
                 postEditEvent(dict)
                 syncChangeHandler?(.use(yomi: yomi, word: word))
@@ -242,6 +249,12 @@ enum UserDictAddSource {
     @MainActor func delete(yomi: String, word: Word) -> Bool {
         if privateMode.value {
             return true
+        } else if let egdp = EGDPDict.shared {
+            if egdp.send(.purge, yomi: yomi, word: word) {
+                logger.log("neoskkd のユーザー辞書からエントリ \(Entry(yomi: yomi, candidates: [word]).serialize(), privacy: .public) を削除しました")
+                recentRegisteredCandidates.removeAll { $0.yomi == yomi && $0.word == word }
+                return true
+            }
         } else if let dict = userDict as? FileDict {
             if dict.delete(yomi: yomi, word: word) {
                 postEditEvent(dict)
