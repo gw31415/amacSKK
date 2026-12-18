@@ -62,7 +62,7 @@ struct SKKServService: SKKServServiceProtocol, @unchecked Sendable {
     private let service: NSXPCConnection
 
     init() {
-        service = NSXPCConnection(serviceName: "net.mtgto.inputmethod.macSKK.SKKServClient")
+        service = NSXPCConnection(serviceName: "io.github.gw31415.inputmethod.amacSKK.SKKServClient")
         service.remoteObjectInterface = NSXPCInterface(with: (any SKKServClientProtocol).self)
         // TODO: invalidateされたりinterruptされたときに何かをするべき? (再接続とか?)
         service.invalidationHandler = {

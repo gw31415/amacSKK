@@ -5,6 +5,18 @@
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
 	<key>com.apple.security.temporary-exception.mach-register.global-name</key>
-	<string>net.mtgto.inputmethod.macSKK_Connection</string>
+	<string>io.github.gw31415.inputmethod.amacSKK_Connection</string>
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+	<array>
+		<string>/.config/</string>
+	</array>
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
+	<array>
+		<string>/.config/amacskk/</string>
+	</array>
+	<key>com.apple.security.temporary-exception.sbpl</key>
+	<string>(allow network-outbound (remote unix-socket (path-regex #"/neoskkd\.sock$")))</string>
 </dict>
 </plist>
