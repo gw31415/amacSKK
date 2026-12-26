@@ -152,7 +152,7 @@ import UniformTypeIdentifiers
         // neoskkd のソケットは接続のたびに読むのでそのまま効く
         let changed = applyToUserDefaults().filter { $0 != EGDPDict.socketPathKey }
         // iCloud 同期と同じ方法で反映できないキーがあれば終了して読み直させる
-        let needsRelaunch = changed.contains { !settingsViewModel.applySyncedValue(key: $0) }
+        let needsRelaunch = changed.contains { !settingsViewModel.loadValue(forKey: $0) }
         if needsRelaunch {
             logger.log("設定を反映するため macSKK を終了します")
             NSApp.terminate(nil)
